@@ -26,7 +26,9 @@ build's (by `tt/compiled`, below).
 
 - **Channel:** every view needs `rpc: true` (for `getContext` and `setStatus`; without it the IDE refuses every
   call). Their links open through the `openUrl` RPC, since a webview may block a view's own (e.g. VS Code's).
-- **`params`:** `{repo: "<owner>/<name>", sha?}`. Without `sha`, TT Build follows the latest commit with runs.
+- **`params`:** `{repo: "<owner>/<name>", sha?}`. Without `sha`, TT Build follows the default branch's head (so a
+  reloaded view, re-created from its `params`, shows the latest build). Its ⟳ button checks GitHub again, e.g.
+  after a rerun (it stops polling once a commit's runs finish).
 - **`tt/run-start` `{repo, sha}`** (subscribed by both): a commit was pushed; follow it.
 - **`tt/run-status` `{repo, sha, done, runs: [{name, status, conclusion, url, jobs: [{name, status,
   conclusion}]}]}`** (produced by TT Build, subscribed by TT Layout): emitted on each poll. TT Build is the

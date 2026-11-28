@@ -52,6 +52,7 @@
 <div id="bar">
   <span id="head" class="muted">Waiting for a Tiny Tapeout project...</span>
   <span id="stale" class="warn" hidden title="Its tab's check is gray.">Not of the design compiled in Makerchip.</span>
+  <button id="refresh" hidden title="Check GitHub again (e.g. after a rerun), for the latest commit unless a push named one.">⟳</button>
   <span id="find" hidden>
     <label>Search <input id="query" size="14"></label>
     <select id="scope" title="Names filter the files as you type; text is searched on Enter.">
@@ -99,6 +100,7 @@ const openUrl = url => view.call('openUrl', url).catch(() => window.open(url, '_
 const esc = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const $ = id => document.getElementById(id);
 let repo, sha, pages, timer;
+let latest;                      // Whether no commit was named, so `sha` is the default branch's head.
 let generation = 0;              // Bumped by track(), so only the latest poll loop runs and renders.
 const finishedJobs = new Map();  // run id -> jobs, once the run and its jobs complete (they no longer change).
 let status = null;               // The last `tt/run-status` payload.
@@ -120,6 +122,7 @@ document.addEventListener('click', e => {
 $('query').oninput = () => { if ($('scope').value === 'names') { renderTree(); } };
 $('query').onkeydown = e => { if (e.key === 'Enter') { find(); } };
 $('scope').onchange = () => { renderTree(); find(); };
+$('refresh').onclick = () => track(repo, latest ? undefined : sha);
 
 function find() {
   const query = $('query').value.trim().toLowerCase();
@@ -143,7 +146,10 @@ view.call('getContext').then(ctx => {
 
 function track(newRepo, newSha) {
   repo = newRepo;
-  sha = newSha;  // Undefined: the latest commit with runs.
+  sha = newSha;
+  latest = !newSha;
+  $('refresh').hidden = false;
+  finishedJobs.clear();  // (A rerun keeps its run's id.)
   const [owner, name] = repo.split('/');
   pages = `https://${owner.toLowerCase()}.github.io/${name}/`;
   manifest = summary = resultsSha = undefined;
@@ -170,7 +176,7 @@ async function gh(path) {
 async function poll(gen) {
   let delay = POLL_MS;
   try {
-    sha ??= (await gh('/actions/runs?per_page=1')).workflow_runs[0]?.head_sha;
+    sha ??= (await gh('/commits/HEAD')).sha;  // (When no commit was named.)
     // Each workflow's latest run (newest first), e.g. the last of makerchip's (one per TT workflow) or a rerun.
     const runs = (sha ? (await gh(`/actions/runs?head_sha=${sha}`)).workflow_runs : [])
       .filter((r, i, all) => all.findIndex(x => x.name === r.name) === i);
